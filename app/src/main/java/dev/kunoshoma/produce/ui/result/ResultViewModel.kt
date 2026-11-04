@@ -3,6 +3,8 @@ package dev.kunoshoma.produce.ui.result
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.kunoshoma.produce.core.avatar.AvatarRules
+import dev.kunoshoma.produce.core.avatar.Stage
 import dev.kunoshoma.produce.core.model.FailReason
 import dev.kunoshoma.produce.core.model.LessonResult
 import dev.kunoshoma.produce.data.db.ActionLogEntity
@@ -30,6 +32,8 @@ data class ResultUiState(
     val saving: Boolean = false,
     /** 保存に失敗したときのメッセージ。再試行できる。 */
     val error: String? = null,
+    /** このレッスンで分身ちゃんのステージが上がったら、新しいステージ。 */
+    val stageUp: Stage? = null,
 )
 
 @HiltViewModel
@@ -80,7 +84,17 @@ class ResultViewModel @Inject constructor(
             val reasons = if (result == LessonResult.SUCCESS) emptySet() else s.reasons
             // DB 障害などで落ちてもクラッシュさせない。トランザクションは戻るのでレッスンは進行中のまま、もう一度押せる
             runCatching { repo.finishLesson(result, reasons, s.note.trim(), endedAt = openedAt) }
-                .onSuccess { saved -> _state.value = _state.value.copy(saving = false, saved = saved) }
+                .onSuccess { saved ->
+                    // ステージアップ判定：保存後の合計と、このレッスンの獲得を引いた合計を比べる
+                    val up = saved?.let { log ->
+                        runCatching {
+                            val after = repo.totalGain()
+                            val before = AvatarRules.stage(after - log.gain)
+                            AvatarRules.stage(after).takeIf { it.index > before.index }
+                        }.getOrNull()
+                    }
+                    _state.value = _state.value.copy(saving = false, saved = saved, stageUp = up)
+                }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
                     _state.value = _state.value.copy(saving = false, error = e.message ?: "保存できなかった")

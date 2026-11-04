@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,13 +28,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kunoshoma.produce.core.avatar.AvatarMood
+import dev.kunoshoma.produce.core.avatar.AvatarRules
+import dev.kunoshoma.produce.core.avatar.Stage
 import dev.kunoshoma.produce.core.model.FailReason
 import dev.kunoshoma.produce.core.model.LessonResult
 import dev.kunoshoma.produce.data.db.ActionLogEntity
+import dev.kunoshoma.produce.data.settings.Settings
+import dev.kunoshoma.produce.ui.avatar.AvatarPortrait
+import dev.kunoshoma.produce.ui.avatar.SpeechBubble
 import dev.kunoshoma.produce.ui.components.ChipRow
 import dev.kunoshoma.produce.ui.components.Pill
 import dev.kunoshoma.produce.ui.components.ProduceCard
 import dev.kunoshoma.produce.ui.components.SectionTitle
+import dev.kunoshoma.produce.ui.theme.Accent
 import dev.kunoshoma.produce.ui.theme.StaminaGreen
 import dev.kunoshoma.produce.ui.theme.color
 
@@ -47,7 +55,7 @@ fun ResultScreen(onHome: () -> Unit, vm: ResultViewModel = hiltViewModel()) {
         return
     }
     s.saved?.let { saved ->
-        SavedView(saved, onHome)
+        SavedView(saved, settings, s.stageUp, onHome)
         return
     }
     val lesson = s.lesson
@@ -118,12 +126,30 @@ fun ResultScreen(onHome: () -> Unit, vm: ResultViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun SavedView(saved: ActionLogEntity, onHome: () -> Unit) {
+private fun SavedView(saved: ActionLogEntity, settings: Settings?, stageUp: Stage?, onHome: () -> Unit) {
+    val you = settings?.callYou ?: "プロデューサー"
+    val mood = when {
+        stageUp != null -> AvatarMood.SPARKLE
+        saved.result == LessonResult.SUCCESS -> AvatarMood.HAPPY
+        saved.result == LessonResult.FAILED -> AvatarMood.SAD
+        else -> AvatarMood.NORMAL
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        AvatarPortrait(mood, Modifier.width(140.dp).height(190.dp))
+        Spacer(Modifier.height(8.dp))
+        SpeechBubble(
+            if (stageUp != null) AvatarRules.stageUpLine(stageUp, you)
+            else AvatarRules.resultLine(saved.result, saved.gain, you, saved.honestyBonus),
+        )
+        if (stageUp != null) {
+            Spacer(Modifier.height(8.dp))
+            Text("ステージアップ！ ${stageUp.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = Accent)
+        }
+        Spacer(Modifier.height(16.dp))
         Text(saved.result.label, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(

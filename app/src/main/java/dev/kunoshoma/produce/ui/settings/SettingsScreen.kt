@@ -52,6 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kunoshoma.produce.core.model.Axis
 import dev.kunoshoma.produce.core.rules.RankThresholds
 import dev.kunoshoma.produce.core.rules.WorkRules
+import dev.kunoshoma.produce.core.avatar.AvatarMood
+import dev.kunoshoma.produce.ui.avatar.AvatarPortrait
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.rememberDatePickerState
@@ -76,6 +80,13 @@ fun SettingsScreen(onBack: () -> Unit, onBlockedApps: () -> Unit = {}, vm: Setti
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { confirmImport = it } }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.consumeMessage() } }
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val avatarImages by vm.avatarImages.collectAsStateWithLifecycle()
+    var pickingMood by remember { mutableStateOf<AvatarMood?>(null) }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val mood = pickingMood
+        if (uri != null && mood != null) vm.importAvatar(mood, uri)
+        pickingMood = null
+    }
 
     Scaffold(
         topBar = {
@@ -88,6 +99,43 @@ fun SettingsScreen(onBack: () -> Unit, onBlockedApps: () -> Unit = {}, vm: Setti
     ) { padding ->
         val s = settings ?: return@Scaffold
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+            SectionTitle("分身ちゃん")
+            var avatarName by remember { mutableStateOf(s.avatarName) }
+            var callYou by remember { mutableStateOf(s.callYou) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = avatarName,
+                    onValueChange = { v -> avatarName = v; if (v.isNotBlank()) vm.update { it.copy(avatarName = v.trim()) } },
+                    label = { Text("名前") }, singleLine = true, modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = callYou,
+                    onValueChange = { v -> callYou = v; if (v.isNotBlank()) vm.update { it.copy(callYou = v.trim()) } },
+                    label = { Text("呼ばれ方") }, singleLine = true, modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                "立ち絵は表情ごとに設定できる（「ふつう」だけでも OK。無い表情はふつうの絵を使う）。背景が透明な PNG だときれい。設定しなければ組み込みの子が出る。",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+            )
+            AvatarMood.entries.forEach { mood ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    AvatarPortrait(mood, Modifier.size(width = 48.dp, height = 64.dp), animate = false)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(mood.label)
+                        Text(
+                            if (avatarImages.containsKey(mood)) "自分の立ち絵" else if (avatarImages.containsKey(AvatarMood.NORMAL)) "（ふつうの絵を使用）" else "（組み込み）",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = {
+                        pickingMood = mood
+                        avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }) { Text("選ぶ") }
+                    if (avatarImages.containsKey(mood)) TextButton(onClick = { vm.removeAvatar(mood) }) { Text("外す") }
+                }
+            }
+
             SectionTitle("割り込み（娯楽アプリ検知）")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

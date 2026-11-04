@@ -61,6 +61,8 @@ class BackupManager @Inject constructor(
         val workEnabled: Boolean? = null, val workDays: List<Int>? = null, val workStart: Int? = null, val workEnd: Int? = null,
         val workCosts: List<Int>? = null, val workHolidaysOff: Boolean? = null, val workYearEndOff: Boolean? = null,
         val specialHolidays: List<String>? = null, val extraWorkdays: List<String>? = null,
+        // 分身ちゃん（名前・呼び方のみ。立ち絵の画像はバックアップに含めない）
+        val avatarName: String? = null, val callYou: String? = null,
     )
 
     suspend fun exportTo(uri: Uri) = withContext(Dispatchers.IO) {
@@ -119,6 +121,7 @@ class BackupManager @Inject constructor(
                 workHolidaysOff = s.work.holidaysOff, workYearEndOff = s.work.yearEndOff,
                 specialHolidays = s.specialHolidays.sorted().map { it.toString() },
                 extraWorkdays = s.extraWorkdays.sorted().map { it.toString() },
+                avatarName = s.avatarName, callYou = s.callYou,
             ),
             tables = tables,
         )
@@ -194,6 +197,8 @@ class BackupManager @Inject constructor(
             work = work,
             specialHolidays = dates(ss.specialHolidays, current.specialHolidays),
             extraWorkdays = dates(ss.extraWorkdays, current.extraWorkdays),
+            avatarName = ss.avatarName?.takeIf { it.isNotBlank() } ?: current.avatarName,
+            callYou = ss.callYou?.takeIf { it.isNotBlank() } ?: current.callYou,
             stamina = stamina,
             rank = rank,
             restMinuteOptions = ss.restOptions.filter { it > 0 }.ifEmpty { current.restMinuteOptions },

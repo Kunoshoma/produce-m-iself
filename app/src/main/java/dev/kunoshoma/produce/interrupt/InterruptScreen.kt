@@ -149,13 +149,16 @@ fun InterruptScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (lessonMode) {
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(24.dp))
+                home?.let { dev.kunoshoma.produce.ui.avatar.AvatarHeader(it, interrupting = true) }
+                Spacer(Modifier.height(12.dp))
                 Text("レッスン中！", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                 Text("${home?.activeLesson?.templateName ?: ""} が進行中。終わってからにしよう。", style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(24.dp))
                 Button(onClick = onGoHome, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("戻る") }
                 OutlinedButton(onClick = onLessonStarted, modifier = Modifier.fillMaxWidth()) { Text("タイマーを見る") }
             } else {
+                home?.let { dev.kunoshoma.produce.ui.avatar.AvatarHeader(it, interrupting = true) }
                 Text("どうする？", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 home?.let { StaminaBar(current = it.day.stamina, max = it.settings.stamina.max) }
                 home?.let { dev.kunoshoma.produce.ui.home.WorkAskCard(it.work, enabled = !busy, onRecord = vm::recordWork) }

@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,6 +23,8 @@ import dev.kunoshoma.produce.ui.theme.ProduceTheme
 /** 娯楽アプリの上に出る全画面の 3 択（SPEC 4.1）。 */
 @AndroidEntryPoint
 class InterruptActivity : ComponentActivity() {
+
+    @javax.inject.Inject lateinit var avatarStore: dev.kunoshoma.produce.avatar.AvatarStore
 
     // singleInstance なので 2 回目以降の起動は onNewIntent に来る。Compose の状態として持ち、差し替えで再描画する
     private var pkg by mutableStateOf<String?>(null)
@@ -36,7 +39,9 @@ class InterruptActivity : ComponentActivity() {
         )
         readExtras(intent)
         setContent {
+            val avatarImages by avatarStore.images.collectAsState()
             ProduceTheme {
+                androidx.compose.runtime.CompositionLocalProvider(dev.kunoshoma.produce.ui.avatar.LocalAvatarImages provides avatarImages) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     InterruptScreen(
                         packageName = pkg,
@@ -46,6 +51,7 @@ class InterruptActivity : ComponentActivity() {
                         onGoHome = { goHome() },
                         onBypass = { noteGrant(); finish() },
                     )
+                }
                 }
             }
         }

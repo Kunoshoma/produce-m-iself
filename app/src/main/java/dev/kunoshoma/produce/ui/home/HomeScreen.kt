@@ -105,6 +105,7 @@ fun HomeScreen(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { dev.kunoshoma.produce.ui.avatar.AvatarCard(s) }
             item { StatusCard(s) }
             item { TodayCard(s) }
             item { GoalCard(s, onGoal) }

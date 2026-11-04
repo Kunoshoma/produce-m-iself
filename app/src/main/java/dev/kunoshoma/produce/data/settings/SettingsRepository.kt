@@ -53,6 +53,10 @@ data class Settings(
     val specialHolidays: Set<LocalDate> = emptySet(),
     /** 休日出勤。土日祝でも仕事の日にする。 */
     val extraWorkdays: Set<LocalDate> = emptySet(),
+    /** 分身ちゃんの名前。 */
+    val avatarName: String = "分身ちゃん",
+    /** 分身ちゃんからの呼ばれ方。 */
+    val callYou: String = "プロデューサー",
 ) {
     fun label(axis: Axis): String = axisLabels[axis] ?: axis.defaultLabel
 }
@@ -91,6 +95,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val workYearEndOff = booleanPreferencesKey("work_year_end_off")
         val specialHolidays = stringPreferencesKey("special_holidays")
         val extraWorkdays = stringPreferencesKey("extra_workdays")
+        val avatarName = stringPreferencesKey("avatar_name")
+        val callYou = stringPreferencesKey("call_you")
         fun axisLabel(axis: Axis) = stringPreferencesKey("axis_label_${axis.name}")
     }
 
@@ -169,6 +175,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             work = work,
             specialHolidays = decodeDates(p[Keys.specialHolidays]),
             extraWorkdays = decodeDates(p[Keys.extraWorkdays]),
+            avatarName = p[Keys.avatarName]?.takeIf { it.isNotBlank() } ?: d.avatarName,
+            callYou = p[Keys.callYou]?.takeIf { it.isNotBlank() } ?: d.callYou,
         )
     }
 
@@ -212,6 +220,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[Keys.workYearEndOff] = next.work.yearEndOff
         p[Keys.specialHolidays] = encodeDates(next.specialHolidays)
         p[Keys.extraWorkdays] = encodeDates(next.extraWorkdays)
+        p[Keys.avatarName] = next.avatarName
+        p[Keys.callYou] = next.callYou
         Axis.entries.forEach { a -> p[Keys.axisLabel(a)] = next.label(a) }
     }
 }

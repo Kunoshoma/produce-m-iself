@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -524,6 +525,9 @@ class ProduceRepository @Inject constructor(
     }
 
     suspend fun log(id: Long): ActionLogEntity? = logs.byId(id)
+
+    /** 全期間の獲得合計（分身ちゃんのステージ用）。 */
+    suspend fun totalGain(): Int = logs.observeTotals().first().sumOf { it.total }
 
     // ---- 休む ----
 

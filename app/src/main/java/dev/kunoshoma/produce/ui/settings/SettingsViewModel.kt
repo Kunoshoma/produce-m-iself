@@ -31,6 +31,7 @@ class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
     private val backup: BackupManager,
     private val produce: ProduceRepository,
+    private val avatarStore: dev.kunoshoma.produce.avatar.AvatarStore,
 ) : ViewModel() {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -77,6 +78,17 @@ class SettingsViewModel @Inject constructor(
             runCatching { WorkEndWorker.scheduleNext(context, next.work.endHour, ExistingWorkPolicy.REPLACE) }
         }
     }
+
+    /** 分身ちゃんの立ち絵（表情ごと）。 */
+    val avatarImages = avatarStore.images
+
+    fun importAvatar(mood: dev.kunoshoma.produce.core.avatar.AvatarMood, uri: Uri) = viewModelScope.launch {
+        avatarStore.import(mood, uri)
+            .onSuccess { _message.value = "「${mood.label}」の立ち絵を設定した" }
+            .onFailure { _message.value = "立ち絵を読み込めなかった：${it.message}" }
+    }
+
+    fun removeAvatar(mood: dev.kunoshoma.produce.core.avatar.AvatarMood) { avatarStore.remove(mood) }
 
     /** 特別な休み・休日出勤の登録 / 解除（今日の分は仕事の消耗の取り消しも行う）。 */
     fun setSpecialHoliday(date: java.time.LocalDate, on: Boolean) = viewModelScope.launch { produce.setSpecialHoliday(date, on) }

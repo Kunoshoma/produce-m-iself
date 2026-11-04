@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +25,8 @@ import dev.kunoshoma.produce.ui.theme.ProduceTheme
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @javax.inject.Inject lateinit var avatarStore: dev.kunoshoma.produce.avatar.AvatarStore
 
     /** 通知・ウィジェット・割り込み画面から渡された遷移先。消費したら null に戻す。 */
     private var pendingRoute by mutableStateOf<String?>(null)
@@ -46,7 +49,9 @@ class MainActivity : ComponentActivity() {
             requestNotificationPermissionIfNeeded()
         }
         setContent {
+            val avatarImages by avatarStore.images.collectAsState()
             ProduceTheme {
+                androidx.compose.runtime.CompositionLocalProvider(dev.kunoshoma.produce.ui.avatar.LocalAvatarImages provides avatarImages) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val nav = rememberNavController()
                     ProduceNavHost(nav)
@@ -70,6 +75,7 @@ class MainActivity : ComponentActivity() {
                             pendingRoute = null
                         }
                     }
+                }
                 }
             }
         }
