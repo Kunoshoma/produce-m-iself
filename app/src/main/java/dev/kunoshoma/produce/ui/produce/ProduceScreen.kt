@@ -92,6 +92,7 @@ fun ProduceScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (s != null) StaminaBar(current = s.day.stamina, max = s.settings.stamina.max, modifier = Modifier.padding(top = 8.dp))
+            if (s != null) dev.kunoshoma.produce.ui.home.WorkAskCard(s.work, enabled = !busy, onRecord = vm::recordWork)
             ChoiceCards(
                 choices = choices,
                 settings = s?.settings,

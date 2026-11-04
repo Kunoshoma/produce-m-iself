@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GoalTargetEntity::class,
         ExamResultEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -50,6 +50,14 @@ abstract class AppDatabase : RoomDatabase() {
                     "UPDATE rest_logs SET endedAt = startedAt + allowedMin * 60000, actualMin = allowedMin WHERE endedAt IS NULL",
                 )
                 db.execSQL("UPDATE day_states SET activeRestLogId = NULL WHERE activeRestLogId IS NOT NULL")
+            }
+        }
+
+        /** v3: day_states.workCost / workDeducted（仕事の消耗、SPEC 3.9）。 */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE day_states ADD COLUMN workCost INTEGER")
+                db.execSQL("ALTER TABLE day_states ADD COLUMN workDeducted INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

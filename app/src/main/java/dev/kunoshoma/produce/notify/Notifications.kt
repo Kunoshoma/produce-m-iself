@@ -99,6 +99,17 @@ class Notifications @Inject constructor(@ApplicationContext private val context:
         channel = CHANNEL_REPORT,
     )
 
+    /** 終業時刻の「おつかれ！消耗を記録しよう」（SPEC 3.9）。タップでホームの 3 択へ。 */
+    fun workEnd(costs: List<Int>) = post(
+        id = ID_WORK,
+        title = "お仕事おつかれさま！",
+        text = "今日の仕事どうだった？ 楽だった −${costs.getOrNull(0) ?: 40} / ふつう −${costs.getOrNull(1) ?: 60} / きつかった −${costs.getOrNull(2) ?: 80}",
+        route = MainActivity.ROUTE_HOME,
+        channel = CHANNEL_REPORT,
+    )
+
+    fun cancelWorkEnd() = NotificationManagerCompat.from(context).cancel(ID_WORK)
+
     /** 表示中なら音を鳴らさずに更新する（15 分ごとの死活監視で鳴り続けないように）。 */
     fun serviceDown() = post(
         id = ID_SERVICE,
@@ -150,5 +161,6 @@ class Notifications @Inject constructor(@ApplicationContext private val context:
         const val ID_WEEKLY = 4
         const val ID_SERVICE = 5
         const val ID_EXAM = 6
+        const val ID_WORK = 7
     }
 }

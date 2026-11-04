@@ -57,6 +57,10 @@ class BackupManager @Inject constructor(
         val axisLabels: Map<String, String>, val interruptEnabled: Boolean,
         val quietEnabled: Boolean, val quietStart: Int, val quietEnd: Int,
         val bypassMinutes: Int, val bypassesPerDay: Int,
+        // 仕事の消耗（v3 で追加）。古いバックアップには無いので null なら今の設定を残す
+        val workEnabled: Boolean? = null, val workDays: List<Int>? = null, val workStart: Int? = null, val workEnd: Int? = null,
+        val workCosts: List<Int>? = null, val workHolidaysOff: Boolean? = null, val workYearEndOff: Boolean? = null,
+        val specialHolidays: List<String>? = null, val extraWorkdays: List<String>? = null,
     )
 
     suspend fun exportTo(uri: Uri) = withContext(Dispatchers.IO) {
@@ -110,6 +114,11 @@ class BackupManager @Inject constructor(
                 axisLabels = s.axisLabels.mapKeys { it.key.name }, interruptEnabled = s.interruptEnabled,
                 quietEnabled = s.quietHours.enabled, quietStart = s.quietHours.startHour, quietEnd = s.quietHours.endHour,
                 bypassMinutes = s.bypassMinutes, bypassesPerDay = s.bypassesPerDay,
+                workEnabled = s.work.enabled, workDays = s.work.workDays.map { it.value }.sorted(),
+                workStart = s.work.startHour, workEnd = s.work.endHour, workCosts = s.work.costs,
+                workHolidaysOff = s.work.holidaysOff, workYearEndOff = s.work.yearEndOff,
+                specialHolidays = s.specialHolidays.sorted().map { it.toString() },
+                extraWorkdays = s.extraWorkdays.sorted().map { it.toString() },
             ),
             tables = tables,
         )
@@ -170,7 +179,21 @@ class BackupManager @Inject constructor(
         )
         val rank = runCatching { RankThresholds(s = ss.rankS, a = ss.rankA, b = ss.rankB, c = ss.rankC) }.getOrDefault(current.rank)
         val quiet = runCatching { QuietHours(enabled = ss.quietEnabled, startHour = ss.quietStart, endHour = ss.quietEnd) }.getOrDefault(current.quietHours)
+        val work = current.work.copy(
+            enabled = ss.workEnabled ?: current.work.enabled,
+            workDays = ss.workDays?.filter { it in 1..7 }?.map { java.time.DayOfWeek.of(it) }?.toSet() ?: current.work.workDays,
+            startHour = ss.workStart?.coerceIn(0, 23) ?: current.work.startHour,
+            endHour = ss.workEnd?.coerceIn(1, 23) ?: current.work.endHour,
+            costs = ss.workCosts?.map { it.coerceAtLeast(0) }?.takeIf { it.size == 3 } ?: current.work.costs,
+            holidaysOff = ss.workHolidaysOff ?: current.work.holidaysOff,
+            yearEndOff = ss.workYearEndOff ?: current.work.yearEndOff,
+        )
+        fun dates(raw: List<String>?, fallback: Set<java.time.LocalDate>) =
+            raw?.mapNotNull { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }?.toSet() ?: fallback
         return current.copy(
+            work = work,
+            specialHolidays = dates(ss.specialHolidays, current.specialHolidays),
+            extraWorkdays = dates(ss.extraWorkdays, current.extraWorkdays),
             stamina = stamina,
             rank = rank,
             restMinuteOptions = ss.restOptions.filter { it > 0 }.ifEmpty { current.restMinuteOptions },

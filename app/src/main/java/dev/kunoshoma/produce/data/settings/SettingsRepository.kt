@@ -17,9 +17,12 @@ import dev.kunoshoma.produce.core.model.Axis
 import dev.kunoshoma.produce.core.rules.QuietHours
 import dev.kunoshoma.produce.core.rules.RankThresholds
 import dev.kunoshoma.produce.core.rules.StaminaConfig
+import dev.kunoshoma.produce.core.rules.WorkConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.DayOfWeek
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,6 +47,12 @@ data class Settings(
     val quietHours: QuietHours = QuietHours(),
     val bypassMinutes: Int = 5,
     val bypassesPerDay: Int = 3,
+    /** 仕事の消耗（SPEC 3.9）。 */
+    val work: WorkConfig = WorkConfig(),
+    /** 特別な休み（有休・夏休みなど）。この日は仕事の日にしない。 */
+    val specialHolidays: Set<LocalDate> = emptySet(),
+    /** 休日出勤。土日祝でも仕事の日にする。 */
+    val extraWorkdays: Set<LocalDate> = emptySet(),
 ) {
     fun label(axis: Axis): String = axisLabels[axis] ?: axis.defaultLabel
 }
@@ -73,6 +82,15 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val quietEnd = intPreferencesKey("quiet_end")
         val bypassMinutes = intPreferencesKey("bypass_minutes")
         val bypassesPerDay = intPreferencesKey("bypasses_per_day")
+        val workEnabled = booleanPreferencesKey("work_enabled")
+        val workDays = stringPreferencesKey("work_days")
+        val workStart = intPreferencesKey("work_start")
+        val workEnd = intPreferencesKey("work_end")
+        val workCosts = stringPreferencesKey("work_costs")
+        val workHolidaysOff = booleanPreferencesKey("work_holidays_off")
+        val workYearEndOff = booleanPreferencesKey("work_year_end_off")
+        val specialHolidays = stringPreferencesKey("special_holidays")
+        val extraWorkdays = stringPreferencesKey("extra_workdays")
         fun axisLabel(axis: Axis) = stringPreferencesKey("axis_label_${axis.name}")
     }
 
@@ -123,6 +141,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
                 endHour = p[Keys.quietEnd] ?: d.quietHours.endHour,
             )
         }.getOrDefault(d.quietHours)
+        val work = WorkConfig(
+            enabled = p[Keys.workEnabled] ?: d.work.enabled,
+            workDays = p[Keys.workDays]?.split(',')?.mapNotNull { it.trim().toIntOrNull()?.takeIf { n -> n in 1..7 }?.let(DayOfWeek::of) }?.toSet()
+                ?: d.work.workDays,
+            startHour = (p[Keys.workStart] ?: d.work.startHour).coerceIn(0, 23),
+            endHour = (p[Keys.workEnd] ?: d.work.endHour).coerceIn(1, 23),
+            costs = p[Keys.workCosts]?.split(',')?.mapNotNull { it.trim().toIntOrNull()?.coerceAtLeast(0) }?.takeIf { it.size == 3 }
+                ?: d.work.costs,
+            holidaysOff = p[Keys.workHolidaysOff] ?: d.work.holidaysOff,
+            yearEndOff = p[Keys.workYearEndOff] ?: d.work.yearEndOff,
+        )
         return Settings(
             stamina = stamina,
             rank = rank,
@@ -137,7 +166,19 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             quietHours = quiet,
             bypassMinutes = (p[Keys.bypassMinutes] ?: d.bypassMinutes).coerceAtLeast(1),
             bypassesPerDay = (p[Keys.bypassesPerDay] ?: d.bypassesPerDay).coerceAtLeast(0),
+            work = work,
+            specialHolidays = decodeDates(p[Keys.specialHolidays]),
+            extraWorkdays = decodeDates(p[Keys.extraWorkdays]),
         )
+    }
+
+    private fun decodeDates(raw: String?): Set<LocalDate> =
+        raw?.split(',')?.mapNotNull { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }?.toSet() ?: emptySet()
+
+    /** 古い日付は持ち続けても意味がないので、1 年より前のものは書くときに落とす。 */
+    private fun encodeDates(dates: Set<LocalDate>): String {
+        val cutoff = LocalDate.now().minusYears(1)
+        return dates.filter { !it.isBefore(cutoff) }.sorted().joinToString(",")
     }
 
     private fun write(p: MutablePreferences, next: Settings) {
@@ -162,6 +203,15 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[Keys.quietEnd] = next.quietHours.endHour
         p[Keys.bypassMinutes] = next.bypassMinutes
         p[Keys.bypassesPerDay] = next.bypassesPerDay
+        p[Keys.workEnabled] = next.work.enabled
+        p[Keys.workDays] = next.work.workDays.map { it.value }.sorted().joinToString(",")
+        p[Keys.workStart] = next.work.startHour
+        p[Keys.workEnd] = next.work.endHour
+        p[Keys.workCosts] = next.work.costs.joinToString(",")
+        p[Keys.workHolidaysOff] = next.work.holidaysOff
+        p[Keys.workYearEndOff] = next.work.yearEndOff
+        p[Keys.specialHolidays] = encodeDates(next.specialHolidays)
+        p[Keys.extraWorkdays] = encodeDates(next.extraWorkdays)
         Axis.entries.forEach { a -> p[Keys.axisLabel(a)] = next.label(a) }
     }
 }

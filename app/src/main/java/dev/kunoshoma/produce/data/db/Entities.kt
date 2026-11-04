@@ -1,5 +1,6 @@
 package dev.kunoshoma.produce.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -107,6 +108,10 @@ data class DayStateEntity(
     val bypassUntil: Instant? = null,
     /** 現在の 3 択の乱数シード。引き直すまで同じ手札を再現する（画面を閉じても手札が変わらない）。 */
     val choiceSeed: Long? = null,
+    /** 仕事の消耗として選んだ量（SPEC 3.9）。null なら未記録。 */
+    val workCost: Int? = null,
+    /** 仕事で実際に体力から引いた量（体力 0 で止まると workCost より小さい）。付け直し・取り消しで戻す分。 */
+    @ColumnInfo(defaultValue = "0") val workDeducted: Int = 0,
 )
 
 /** 割り込み対象の娯楽アプリ。 */

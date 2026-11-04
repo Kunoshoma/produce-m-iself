@@ -36,4 +36,9 @@ class HomeViewModel @Inject constructor(
     fun reportSleep(bucket: SleepBucket) = viewModelScope.launch { repo.reportSleep(bucket) }
     fun endRest() = viewModelScope.launch { repo.endRest() }
     fun deleteLog(id: Long) = viewModelScope.launch { repo.deleteLog(id) }
+
+    // 仕事（SPEC 3.9）
+    fun recordWork(cost: Int?) = viewModelScope.launch { repo.recordWork(cost) }
+    fun markTodayOff() = viewModelScope.launch { repo.setSpecialHoliday(repo.today(), true) }
+    fun markTodayWorkday(work: Boolean) = viewModelScope.launch { repo.setExtraWorkday(repo.today(), work) }
 }

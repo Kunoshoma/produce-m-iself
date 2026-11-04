@@ -16,6 +16,7 @@ import dev.kunoshoma.produce.core.rules.GainCalculator
 import dev.kunoshoma.produce.core.rules.GainContext
 import dev.kunoshoma.produce.core.rules.StaminaRules
 import dev.kunoshoma.produce.core.rules.StreakRules
+import dev.kunoshoma.produce.core.rules.WorkRules
 import dev.kunoshoma.produce.core.time.ProduceCalendar
 import dev.kunoshoma.produce.data.db.ActionLogDao
 import dev.kunoshoma.produce.data.db.ActionLogEntity
@@ -160,22 +161,50 @@ class ProduceRepository @Inject constructor(
     val settings: Flow<Settings> = settingsRepo.settings
     val activeLessonFlow: Flow<ActiveLessonEntity?> = active.observe()
 
-    /** 今日の日付を再評価し続ける。日付境界の直後に切り替わるよう、境界までの時間（最大 30 秒）だけ待つ。 */
+    /** 購読の区切り。日付が変わるか、終業時刻をまたいだら作り直す。 */
+    private data class Tick(val settings: Settings, val date: LocalDate, val afterWork: Boolean)
+
+    /** その日の終業時刻（仕事の日の判定とは別。時刻だけ）。 */
+    private fun workEndAt(date: LocalDate, s: Settings): Instant =
+        date.atTime(s.work.endHour, 0).atZone(clock.zone).toInstant()
+
+    /**
+     * 今日の日付と「終業後か」を再評価し続ける。日付境界・終業時刻の直後に切り替わるよう、
+     * 次の切り替わりまでの時間（最大 30 秒）だけ待つ。
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val todayFlow: Flow<Pair<Settings, LocalDate>> = settingsRepo.settings.flatMapLatest { s ->
+    private val todayFlow: Flow<Tick> = settingsRepo.settings.flatMapLatest { s ->
         flow {
             val cal = calendar(s)
             while (true) {
                 val n = now()
-                emit(s to cal.produceDate(n))
-                val untilBoundary = Duration.between(n, cal.nextDayStart(n)).toMillis() + 500
-                delay(untilBoundary.coerceIn(1_000, 30_000))
+                val date = cal.produceDate(n)
+                val endAt = workEndAt(date, s)
+                emit(Tick(s, date, !n.isBefore(endAt)))
+                var next = cal.nextDayStart(n)
+                if (n.isBefore(endAt) && endAt.isBefore(next)) next = endAt
+                delay((Duration.between(n, next).toMillis() + 500).coerceIn(1_000, 30_000))
             }
         }
     }.distinctUntilChanged()
 
+    private fun workStatus(date: LocalDate, s: Settings, day: DayStateEntity, afterWork: Boolean): WorkStatus {
+        val info = WorkRules.dayInfo(date, s.work, s.specialHolidays, s.extraWorkdays)
+        return WorkStatus(
+            enabled = s.work.enabled,
+            isWorkday = info.isWorkday,
+            reason = info.reason,
+            afterWork = afterWork,
+            startHour = s.work.startHour,
+            endHour = s.work.endHour,
+            costs = s.work.costs,
+            recordedCost = day.workCost,
+            deducted = day.workDeducted,
+        )
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val homeState: Flow<HomeState> = todayFlow.flatMapLatest { (settings, date) ->
+    val homeState: Flow<HomeState> = todayFlow.flatMapLatest { (settings, date, afterWork) ->
         val cal = calendar(settings)
         val weekStart = cal.weekStart(date)
         combine(
@@ -229,6 +258,7 @@ class ProduceRepository @Inject constructor(
                 shouldAskSleep = day.sleepBucket == null && prev?.closedAt != null && prev.date == date.minusDays(1) &&
                     todayLogs.isEmpty() && todayRests.isEmpty(),
                 goal = goal,
+                work = workStatus(date, settings, day, afterWork),
             )
         }
     }
@@ -645,6 +675,67 @@ class ProduceRepository @Inject constructor(
             days.upsert(day.copy(kind = if (off) DayKind.OFF else DayKind.NORMAL))
         }
         widget.update()
+    }
+
+    // ---- 仕事（SPEC 3.9） ----
+
+    /** 今の時点の仕事の状態（通知ワーカー用）。 */
+    suspend fun workStatusNow(): WorkStatus {
+        val s = settingsRepo.current()
+        val n = now()
+        val date = calendar(s).produceDate(n)
+        val day = days.byDate(date) ?: return workStatus(date, s, DayStateEntity(date = date, staminaStart = 0, stamina = 0, recoveryRate = 1.0), !n.isBefore(workEndAt(date, s)))
+        return workStatus(date, s, day, !n.isBefore(workEndAt(date, s)))
+    }
+
+    /**
+     * 今日の仕事の消耗を記録する（付け直しも可）。前に引いた分を戻してから引き直す。
+     * [cost] が null なら記録を取り消して体力を戻す。
+     */
+    suspend fun recordWork(cost: Int?) {
+        mutex.withLock {
+            val s = settingsRepo.current()
+            val day = ensureDay(today())
+            val (stamina, deducted) = WorkRules.apply(day.stamina, day.workDeducted, cost ?: 0, s.stamina.max)
+            days.upsert(day.copy(stamina = stamina, workCost = cost, workDeducted = deducted, choiceSeed = null))
+        }
+        widget.update()
+    }
+
+    /**
+     * 特別な休み（有休・夏休みなど）の登録 / 解除。今日を休みにしたら、記録済みの仕事の消耗は取り消して体力を戻す。
+     */
+    suspend fun setSpecialHoliday(date: LocalDate, holiday: Boolean) {
+        settingsRepo.update { s ->
+            s.copy(
+                specialHolidays = if (holiday) s.specialHolidays + date else s.specialHolidays - date,
+                extraWorkdays = if (holiday) s.extraWorkdays - date else s.extraWorkdays,
+            )
+        }
+        if (holiday && date == today()) clearWorkIfRecorded()
+        widget.update()
+    }
+
+    /** 休日出勤の登録 / 解除。今日の休日出勤を取り消したら、記録済みの消耗も戻す。 */
+    suspend fun setExtraWorkday(date: LocalDate, work: Boolean) {
+        settingsRepo.update { s ->
+            s.copy(
+                extraWorkdays = if (work) s.extraWorkdays + date else s.extraWorkdays - date,
+                specialHolidays = if (work) s.specialHolidays - date else s.specialHolidays,
+            )
+        }
+        if (!work && date == today()) clearWorkIfRecorded()
+        widget.update()
+    }
+
+    private suspend fun clearWorkIfRecorded() {
+        mutex.withLock {
+            val s = settingsRepo.current()
+            val day = days.byDate(today()) ?: return@withLock
+            if (day.workCost == null && day.workDeducted == 0) return@withLock
+            val (stamina, _) = WorkRules.apply(day.stamina, day.workDeducted, 0, s.stamina.max)
+            days.upsert(day.copy(stamina = stamina, workCost = null, workDeducted = 0, choiceSeed = null))
+        }
     }
 
     /** 起床時の睡眠申告。今日まだ何もしていなければ体力の開始値を作り直す。 */

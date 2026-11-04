@@ -98,6 +98,17 @@ class ReportBuilderTest {
     }
 
     @Test
+    fun `daily report carries work cost and comments are gentle on heavy work days`() {
+        val heavy = ReportBuilder.daily(DayFacts(monday, false, 100, 20, workCost = 80), emptyList(), emptyList(), emptyMap(), streak = 0)
+        assertEquals(80, heavy.workCost)
+        assertTrue("仕事" in heavy.comment, heavy.comment)
+        val noWork = ReportBuilder.daily(DayFacts(monday, false, 100, 100), emptyList(), emptyList(), emptyMap(), streak = 0)
+        assertEquals(null, noWork.workCost)
+        val heavyWithLesson = ReportBuilder.daily(DayFacts(monday, false, 100, 0, workCost = 80), listOf(lesson(0, Axis.HEALTH, 5)), emptyList(), emptyMap(), streak = 0)
+        assertTrue("きつい仕事" in heavyWithLesson.comment, heavyWithLesson.comment)
+    }
+
+    @Test
     fun `daily comment calls out failures only when half or more failed`() {
         val facts = DayFacts(monday, false, 100, 50)
         val failureOpeners = listOf("失敗が多めの日", "今日は乗らなかったみたい")

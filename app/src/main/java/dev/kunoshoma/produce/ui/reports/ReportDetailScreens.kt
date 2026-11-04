@@ -197,6 +197,7 @@ fun DailyReportScreen(date: String, onBack: () -> Unit, vm: DailyReportViewModel
         SectionTitle("体力・娯楽")
         ProduceCard {
             Row { Text("体力", Modifier.weight(1f)); Text("${r.staminaStart} → ${r.staminaEnd}") }
+            r.workCost?.let { c -> Row { Text("　うち仕事の消耗", Modifier.weight(1f)); Text("−$c") } }
             // 娯楽の合計は 休む + 自己申告 + バイパス（SPEC 5）。内訳を下に出す。
             Row { Text("娯楽（合計）", Modifier.weight(1f)); Text("${r.restMinutes} 分", fontWeight = FontWeight.Bold) }
             Row { Text("休む", Modifier.weight(1f).padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); Text("${r.pureRestMinutes} 分") }

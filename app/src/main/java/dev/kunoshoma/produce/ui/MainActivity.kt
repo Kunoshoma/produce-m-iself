@@ -58,9 +58,14 @@ class MainActivity : ComponentActivity() {
                             // すでにその画面が最前面なら pop せず、入力途中の状態を守る。
                             val popToHome = (route == Routes.LESSON || route == Routes.RESULT) &&
                                 nav.currentDestination?.route != route
-                            nav.navigate(route) {
-                                launchSingleTop = true
-                                if (popToHome) popUpTo(Routes.HOME)
+                            if (route == Routes.HOME) {
+                                // ホームへは積まずに戻る
+                                nav.popBackStack(Routes.HOME, inclusive = false)
+                            } else {
+                                nav.navigate(route) {
+                                    launchSingleTop = true
+                                    if (popToHome) popUpTo(Routes.HOME)
+                                }
                             }
                             pendingRoute = null
                         }
@@ -93,6 +98,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_ROUTE = "route"
+        const val ROUTE_HOME = Routes.HOME
         const val ROUTE_RESULT = Routes.RESULT
         const val ROUTE_PRODUCE = Routes.PRODUCE
         const val ROUTE_REPORTS = Routes.REPORTS

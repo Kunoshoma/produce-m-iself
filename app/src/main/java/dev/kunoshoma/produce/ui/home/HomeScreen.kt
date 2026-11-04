@@ -109,6 +109,7 @@ fun HomeScreen(
             item { TodayCard(s) }
             item { GoalCard(s, onGoal) }
             if (s.shouldAskSleep) item { SleepAskCard(onPick = vm::reportSleep) }
+            if (s.work.enabled) item { WorkCard(s.work, onRecord = vm::recordWork, onDayOff = vm::markTodayOff, onWorkday = vm::markTodayWorkday) }
             s.activeLesson?.let { lesson ->
                 item {
                     ProduceCard {

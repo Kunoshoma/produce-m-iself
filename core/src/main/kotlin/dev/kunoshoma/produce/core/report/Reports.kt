@@ -42,6 +42,8 @@ data class DayFacts(
     val staminaStart: Int,
     val staminaEnd: Int,
     val monitoringGapMinutes: Int = 0,
+    /** 仕事の消耗として記録した量（SPEC 3.9）。仕事のない日・未記録は null。 */
+    val workCost: Int? = null,
 )
 
 /** 中期目標のターゲット 1 件分の試験結果（SPEC 12.4）。レポートに埋め込むスナップショット。 */
@@ -104,6 +106,8 @@ data class DailyReport(
     val themeAxis: Axis? = null,
     /** 中期目標の進捗と今日の不足分（SPEC 5.1 / 12.4）。目標がなければ null。 */
     val goal: GoalSummary? = null,
+    /** 仕事の消耗（SPEC 3.9）。仕事のない日・未記録は null。 */
+    val workCost: Int? = null,
 ) {
     val totalGain: Int get() = gains.values.sum()
     /** 割り込みから選んだ「休む」だけの分数（娯楽合計から自己申告・バイパスを除いたもの）。 */
@@ -183,6 +187,7 @@ object ReportBuilder {
             bypassMinutes = rests.filter { it.type == RestType.BYPASS }.entertainmentMinutes(),
             themeAxis = themeAxis,
             goal = goal,
+            workCost = facts.workCost,
         )
         return report.copy(comment = Comments.daily(report, axisLabel, Random(seed)))
     }
@@ -255,9 +260,18 @@ object ReportBuilder {
 
 /** プロデューサー口調の一言。責めない。提案口調（SPEC 3.8 / 5.1）。 */
 object Comments {
+    /** 「きつい仕事」とみなす消耗（既定の 3 択の一番上）。 */
+    private const val HEAVY_WORK = 80
+
     fun daily(r: DailyReport, label: (Axis) -> String, random: Random): String {
         if (r.isOffDay) return pick(random, "今日はオフ。ちゃんと休むのもプロデュースのうち。", "オフ日、了解。明日からまたいこう。")
-        if (r.lessons == 0) return pick(random, "今日はレッスンなし。明日の最初の 1 回は復帰ボーナス +30% だよ。", "やらない日もある。明日、軽いやつから 1 本どう？")
+        val work = r.workCost
+        if (r.lessons == 0) {
+            // 仕事でしっかり削れた日は、レッスンなしでも責めない（SPEC 3.9）
+            if (work != null && work >= HEAVY_WORK) return pick(random, "仕事がきつい日だった。今日はそれで十分。ゆっくり休んで。", "お仕事おつかれさま。体力を削られた日は、休むのが正解。")
+            if (work != null) return pick(random, "お仕事おつかれさま。今日はレッスンなし。明日の最初の 1 回は復帰ボーナス +30% だよ。", "仕事の日はそれだけで偉い。明日、軽いやつから 1 本どう？")
+            return pick(random, "今日はレッスンなし。明日の最初の 1 回は復帰ボーナス +30% だよ。", "やらない日もある。明日、軽いやつから 1 本どう？")
+        }
         val best = r.gains.filterValues { it > 0 }.maxByOrNull { it.value }?.key
         val base = when {
             // 失敗が半分以上のときだけ（1/3 は「多め」ではない）
@@ -267,6 +281,7 @@ object Comments {
             else -> "合計 +${r.totalGain}。"
         }
         val extra = when {
+            work != null && work >= HEAVY_WORK -> " きつい仕事のあとでもレッスンした。ほんとにえらい。"
             r.bypasses > 0 -> " バイパス ${r.bypasses} 回。必要なときに使えてるなら OK。"
             r.restMinutes >= 120 -> " 娯楽は ${r.restMinutes} 分。休むのも仕事。"
             r.streak >= 5 -> " ${r.streak} 日連続で絶好調！"

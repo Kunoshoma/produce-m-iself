@@ -11,8 +11,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kunoshoma.produce.backup.BackupManager
 import dev.kunoshoma.produce.data.settings.Settings
 import dev.kunoshoma.produce.data.settings.SettingsRepository
+import dev.kunoshoma.produce.domain.ProduceRepository
 import dev.kunoshoma.produce.interrupt.InterruptAccessibilityService
 import dev.kunoshoma.produce.report.ReportWorker
+import dev.kunoshoma.produce.work.WorkEndWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,6 +30,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repo: SettingsRepository,
     private val backup: BackupManager,
+    private val produce: ProduceRepository,
 ) : ViewModel() {
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -60,14 +63,24 @@ class SettingsViewModel @Inject constructor(
      */
     fun update(block: (Settings) -> Settings) = viewModelScope.launch {
         var previousHour: Int? = null
+        var previousWorkEnd: Int? = null
         val next = runCatching {
             repo.update { s ->
                 previousHour = s.dayBoundaryHour
+                previousWorkEnd = s.work.endHour
                 runCatching { block(s) }.getOrDefault(s)
             }
         }.getOrNull() ?: return@launch
         if (previousHour != null && next.dayBoundaryHour != previousHour) rescheduleBoundary(next.dayBoundaryHour)
+        // 終業時刻が変わったら「おつかれ」通知の予約も張り直す
+        if (previousWorkEnd != null && next.work.endHour != previousWorkEnd) {
+            runCatching { WorkEndWorker.scheduleNext(context, next.work.endHour, ExistingWorkPolicy.REPLACE) }
+        }
     }
+
+    /** 特別な休み・休日出勤の登録 / 解除（今日の分は仕事の消耗の取り消しも行う）。 */
+    fun setSpecialHoliday(date: java.time.LocalDate, on: Boolean) = viewModelScope.launch { produce.setSpecialHoliday(date, on) }
+    fun setExtraWorkday(date: java.time.LocalDate, on: Boolean) = viewModelScope.launch { produce.setExtraWorkday(date, on) }
 
     private fun rescheduleBoundary(hour: Int) {
         runCatching { ReportWorker.scheduleNextBoundary(context, hour, ExistingWorkPolicy.REPLACE) }

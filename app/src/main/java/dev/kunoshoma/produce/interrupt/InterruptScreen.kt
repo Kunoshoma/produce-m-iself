@@ -158,6 +158,7 @@ fun InterruptScreen(
             } else {
                 Text("どうする？", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 home?.let { StaminaBar(current = it.day.stamina, max = it.settings.stamina.max) }
+                home?.let { dev.kunoshoma.produce.ui.home.WorkAskCard(it.work, enabled = !busy, onRecord = vm::recordWork) }
                 ChoiceCards(
                     choices = choices,
                     settings = home?.settings,

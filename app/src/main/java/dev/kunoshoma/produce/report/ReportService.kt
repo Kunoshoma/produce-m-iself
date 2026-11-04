@@ -143,6 +143,7 @@ class ReportService @Inject constructor(
             staminaStart = day?.staminaStart ?: settings.stamina.max,
             staminaEnd = day?.stamina ?: settings.stamina.max,
             monitoringGapMinutes = gapMinutes,
+            workCost = day?.workCost,
         )
         val report = ReportBuilder.daily(
             facts, lessons, restRecords, totals, streak,

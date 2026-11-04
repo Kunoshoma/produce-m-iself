@@ -83,5 +83,17 @@ class ProduceViewModel @Inject constructor(private val repo: ProduceRepository) 
         _busy.value = false
     }
 
+    /** 仕事の消耗を記録して、今の体力で 3 択を引き直す（回数は消費しない）。 */
+    fun recordWork(cost: Int) = viewModelScope.launch {
+        if (_busy.value) return@launch
+        _busy.value = true
+        try {
+            repo.recordWork(cost)
+        } finally {
+            _busy.value = false
+        }
+        draw(redraw = false)
+    }
+
     fun consumeEvent() { _event.value = null }
 }

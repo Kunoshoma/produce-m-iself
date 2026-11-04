@@ -51,6 +51,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kunoshoma.produce.core.model.Axis
 import dev.kunoshoma.produce.core.rules.RankThresholds
+import dev.kunoshoma.produce.core.rules.WorkRules
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import dev.kunoshoma.produce.ui.actions.NumberField
 import dev.kunoshoma.produce.ui.components.ChipRow
 import dev.kunoshoma.produce.ui.components.SectionTitle
@@ -135,6 +143,60 @@ fun SettingsScreen(onBack: () -> Unit, onBlockedApps: () -> Unit = {}, vm: Setti
                 NumberField("休む回復 /15分", s.stamina.restRecoveryPer15Min, Modifier.weight(1f)) { v -> vm.update { it.copy(stamina = it.stamina.copy(restRecoveryPer15Min = v)) } }
                 NumberField("1.5倍になる体力以下", s.stamina.lowThreshold, Modifier.weight(1f)) { v -> vm.update { it.copy(stamina = it.stamina.copy(lowThreshold = v)) } }
                 NumberField("回復ゼロの体力以上", s.stamina.highThreshold, Modifier.weight(1f)) { v -> vm.update { it.copy(stamina = it.stamina.copy(highThreshold = v)) } }
+            }
+
+            SectionTitle("仕事")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("仕事の消耗を記録する")
+                    Text("仕事の日に終業時刻を過ぎたら、3 択で体力の消耗を聞く", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = s.work.enabled, onCheckedChange = { v -> vm.update { it.copy(work = it.work.copy(enabled = v)) } })
+            }
+            if (s.work.enabled) {
+                Text("仕事の曜日", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                ChipRow(
+                    items = DayOfWeek.entries.toList(),
+                    selected = { it in s.work.workDays },
+                    onSelect = { d -> vm.update { it.copy(work = it.work.copy(workDays = if (d in it.work.workDays) it.work.workDays - d else it.work.workDays + d)) } },
+                    label = { WorkRules.dayOfWeekLabel(it).take(1) },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    NumberField("始業（時）", s.work.startHour, Modifier.weight(1f)) { v ->
+                        if (v in 0..23) vm.update { it.copy(work = it.work.copy(startHour = v)) }
+                    }
+                    NumberField("終業（時）", s.work.endHour, Modifier.weight(1f)) { v ->
+                        if (v in 1..23) vm.update { it.copy(work = it.work.copy(endHour = v)) }
+                    }
+                }
+                Text("消耗の 3 択（真ん中が基本）", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    s.work.costs.forEachIndexed { i, cost ->
+                        NumberField(WorkRules.levelLabel(i), cost, Modifier.weight(1f)) { v ->
+                            if (v >= 0) vm.update { it.copy(work = it.work.copy(costs = it.work.costs.toMutableList().also { l -> if (i < l.size) l[i] = v })) }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    Text("祝日は休み", Modifier.weight(1f))
+                    Switch(checked = s.work.holidaysOff, onCheckedChange = { v -> vm.update { it.copy(work = it.work.copy(holidaysOff = v)) } })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("年末年始（12/29〜1/3）は休み", Modifier.weight(1f))
+                    Switch(checked = s.work.yearEndOff, onCheckedChange = { v -> vm.update { it.copy(work = it.work.copy(yearEndOff = v)) } })
+                }
+                DateListEditor(
+                    title = "特別な休み（有休・夏休みなど）",
+                    dates = s.specialHolidays,
+                    onAdd = { d -> vm.setSpecialHoliday(d, true) },
+                    onRemove = { d -> vm.setSpecialHoliday(d, false) },
+                )
+                DateListEditor(
+                    title = "休日出勤",
+                    dates = s.extraWorkdays,
+                    onAdd = { d -> vm.setExtraWorkday(d, true) },
+                    onRemove = { d -> vm.setExtraWorkday(d, false) },
+                )
             }
 
             SectionTitle("休む・3 択")
@@ -238,6 +300,44 @@ fun SettingsScreen(onBack: () -> Unit, onBlockedApps: () -> Unit = {}, vm: Setti
 }
 
 /** ランク閾値の 1 欄。検証は 4 欄まとめて行うので、ここでは数字だけ受け取って見た目（isError）を出す。 */
+/** 日付の一覧（今日以降だけ表示）と追加・削除。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateListEditor(title: String, dates: Set<LocalDate>, onAdd: (LocalDate) -> Unit, onRemove: (LocalDate) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val upcoming = dates.filter { !it.isBefore(today) }.sorted()
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { picking = true }) { Text("日付を追加") }
+    }
+    if (upcoming.isEmpty()) {
+        Text("（なし）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    upcoming.forEach { d ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${d.year}/${d.monthValue}/${d.dayOfMonth}（${WorkRules.dayOfWeekLabel(d.dayOfWeek).take(1)}）", Modifier.weight(1f))
+            TextButton(onClick = { onRemove(d) }) { Text("外す") }
+        }
+    }
+    if (picking) {
+        val state = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    // DatePicker の値は UTC の 0 時（ミリ秒）
+                    state.selectedDateMillis?.let { ms -> onAdd(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    picking = false
+                }) { Text("追加") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("やめる") } },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+}
+
 @Composable
 private fun RankField(label: String, value: String, isError: Boolean, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
     OutlinedTextField(
