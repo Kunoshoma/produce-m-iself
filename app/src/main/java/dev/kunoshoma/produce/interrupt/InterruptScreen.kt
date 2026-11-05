@@ -44,6 +44,7 @@ import dev.kunoshoma.produce.ui.components.StaminaBar
 import dev.kunoshoma.produce.ui.produce.ChoiceCards
 import dev.kunoshoma.produce.ui.produce.ProduceEvent
 import dev.kunoshoma.produce.ui.produce.ProduceViewModel
+import dev.kunoshoma.produce.ui.produce.SelfLessonDialog
 
 /** 緊急バイパスに必要な長押し時間（SPEC 4.2：3 秒）。 */
 private const val BYPASS_HOLD_MILLIS = 3_000L
@@ -53,6 +54,8 @@ fun InterruptScreen(
     packageName: String?,
     mode: String,
     onLessonStarted: () -> Unit,
+    /** 「ながら OK」でレッスンを始めたとき：タイマーを開かず、そのまま娯楽アプリ（音楽など）に戻す。 */
+    onReturnToApp: () -> Unit,
     onRestStarted: () -> Unit,
     onGoHome: () -> Unit,
     onBypass: () -> Unit,
@@ -66,6 +69,7 @@ fun InterruptScreen(
     val bypass by bypassVm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var restPicker by remember { mutableStateOf<Choice.Rest?>(null) }
+    var selfPicker by remember { mutableStateOf(false) }
     var bypassHint by remember { mutableStateOf(false) }
     var holding by remember { mutableStateOf(false) }
     var holdProgress by remember { mutableFloatStateOf(0f) }
@@ -78,7 +82,7 @@ fun InterruptScreen(
 
     LaunchedEffect(event) {
         when (val e = event) {
-            ProduceEvent.LessonStarted -> { vm.consumeEvent(); onLessonStarted() }
+            is ProduceEvent.LessonStarted -> { vm.consumeEvent(); if (e.allowApps) onReturnToApp() else onLessonStarted() }
             ProduceEvent.Done -> { vm.consumeEvent(); if (vm.lastPickWasSleep) onGoHome() else onRestStarted() }
             is ProduceEvent.Error -> { snackbar.showSnackbar(e.message); vm.consumeEvent() }
             null -> Unit
@@ -175,6 +179,8 @@ fun InterruptScreen(
                     OutlinedButton(onClick = { vm.draw(redraw = true) }, enabled = left > 0 && !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (left > 0) "引き直す（あと $left 回）" else "今日はもう引き直せない")
                     }
+                    // 音楽を流しながら散歩など：ながら OK で始めればそのままこのアプリに戻れる
+                    TextButton(onClick = { selfPicker = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("自主レッスン（自分で選ぶ）") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -193,6 +199,11 @@ fun InterruptScreen(
             )
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+
+    val hs = home
+    if (selfPicker && hs != null) {
+        SelfLessonDialog(hs, onStart = { id, allow -> selfPicker = false; vm.pickSelf(id, allow) }, onDismiss = { selfPicker = false })
     }
 
     restPicker?.let { rest ->

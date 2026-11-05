@@ -15,7 +15,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed interface ProduceEvent {
-    data object LessonStarted : ProduceEvent
+    /** [allowApps] = 「ながら OK」で始めた（割り込み画面なら娯楽アプリに戻してよい）。 */
+    data class LessonStarted(val allowApps: Boolean = false) : ProduceEvent
     data object Done : ProduceEvent
     data class Error(val message: String) : ProduceEvent
 }
@@ -54,7 +55,17 @@ class ProduceViewModel @Inject constructor(private val repo: ProduceRepository) 
         if (_busy.value) return@launch
         _busy.value = true
         repo.startLesson(choice.template.id, choice.isSp)
-            .onSuccess { _event.value = ProduceEvent.LessonStarted }
+            .onSuccess { _event.value = ProduceEvent.LessonStarted(it.allowApps) }
+            .onFailure { _event.value = ProduceEvent.Error(it.message ?: "開始できなかった") }
+        _busy.value = false
+    }
+
+    /** 自主レッスン：3 択に関係なく自分で選んで始める。 */
+    fun pickSelf(templateId: Long, allowApps: Boolean) = viewModelScope.launch {
+        if (_busy.value) return@launch
+        _busy.value = true
+        repo.startLesson(templateId, isSp = false, allowApps = allowApps)
+            .onSuccess { _event.value = ProduceEvent.LessonStarted(it.allowApps) }
             .onFailure { _event.value = ProduceEvent.Error(it.message ?: "開始できなかった") }
         _busy.value = false
     }

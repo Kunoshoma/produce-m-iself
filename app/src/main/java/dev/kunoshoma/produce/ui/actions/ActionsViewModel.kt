@@ -39,6 +39,8 @@ data class ActionEditState(
     val weight: Int = 3,
     val windows: Set<DayPart> = emptySet(),
     val enabled: Boolean = true,
+    /** ながら OK（レッスン中も娯楽アプリを開ける）。 */
+    val allowApps: Boolean = false,
     val loaded: Boolean = false,
     /** 保存・削除の処理中。二度押しで 2 件入らないよう、ボタンはこの間無効。 */
     val saving: Boolean = false,
@@ -67,7 +69,7 @@ class ActionEditViewModel @Inject constructor(
                     loaded = t
                     _state.value = ActionEditState(
                         id = t.id, name = t.name, axis = t.axis, durationMin = t.durationMin, staminaCost = t.staminaCost,
-                        baseGain = t.baseGain, weight = t.weight, windows = t.windows, enabled = t.enabled, loaded = true,
+                        baseGain = t.baseGain, weight = t.weight, windows = t.windows, enabled = t.enabled, allowApps = t.allowApps, loaded = true,
                     )
                     return@launch
                 }
@@ -97,7 +99,7 @@ class ActionEditViewModel @Inject constructor(
                 // 元の行を copy して、並び順や論理削除フラグをリセットしない
                 base.copy(
                     name = s.name.trim(), axis = s.axis, durationMin = s.durationMin, staminaCost = s.staminaCost,
-                    baseGain = s.baseGain, weight = s.weight, windows = s.windows, enabled = s.enabled,
+                    baseGain = s.baseGain, weight = s.weight, windows = s.windows, enabled = s.enabled, allowApps = s.allowApps,
                 )
             } else {
                 // 新規は末尾に（一覧は axis, sortOrder, id の順）
@@ -105,7 +107,7 @@ class ActionEditViewModel @Inject constructor(
                 ActionTemplateEntity(
                     name = s.name.trim(), axis = s.axis, durationMin = s.durationMin, staminaCost = s.staminaCost,
                     baseGain = s.baseGain, weight = s.weight, windows = s.windows, enabled = s.enabled,
-                    sortOrder = nextOrder, createdAt = repo.now(),
+                    sortOrder = nextOrder, createdAt = repo.now(), allowApps = s.allowApps,
                 )
             }
             runCatching { repo.saveTemplate(entity) }

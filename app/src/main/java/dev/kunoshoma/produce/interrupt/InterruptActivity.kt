@@ -47,6 +47,7 @@ class InterruptActivity : ComponentActivity() {
                         packageName = pkg,
                         mode = mode,
                         onLessonStarted = { openApp(Routes.LESSON) },
+                        onReturnToApp = { noteGrant(); finish() },
                         onRestStarted = { noteGrant(); finish() },   // 娯楽アプリに戻る
                         onGoHome = { goHome() },
                         onBypass = { noteGrant(); finish() },

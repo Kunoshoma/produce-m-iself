@@ -9,7 +9,7 @@ object Presets {
     val templates: List<ActionTemplate> = listOf(
         ActionTemplate(0, "筋トレ", Axis.HEALTH, 15, 10, 5, weight = 4),
         ActionTemplate(0, "ストレッチ", Axis.HEALTH, 15, 10, 5, weight = 3, windows = setOf(DayPart.MORNING, DayPart.NIGHT)),
-        ActionTemplate(0, "散歩・ランニング", Axis.HEALTH, 30, 20, 12, weight = 3, windows = setOf(DayPart.MORNING, DayPart.DAYTIME)),
+        ActionTemplate(0, "散歩・ランニング", Axis.HEALTH, 30, 20, 12, weight = 3, windows = setOf(DayPart.MORNING, DayPart.DAYTIME, DayPart.NIGHT), allowApps = true),
         ActionTemplate(0, "ゲーム制作", Axis.HOBBY, 60, 30, 25, weight = 4),
         ActionTemplate(0, "イラスト制作", Axis.HOBBY, 30, 20, 12, weight = 4),
         ActionTemplate(0, "イラスト制作（長め）", Axis.HOBBY, 60, 30, 25, weight = 2, windows = setOf(DayPart.NIGHT)),

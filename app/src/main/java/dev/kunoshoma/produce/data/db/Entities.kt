@@ -28,6 +28,8 @@ data class ActionTemplateEntity(
     val deleted: Boolean = false,
     val sortOrder: Int = 0,
     val createdAt: Instant,
+    /** 「ながら OK」：このレッスン中は娯楽アプリを開いても止めない（音楽を流しながら散歩など）。 */
+    @ColumnInfo(defaultValue = "0") val allowApps: Boolean = false,
 )
 
 enum class LogSource { TIMER, MANUAL }
@@ -144,6 +146,8 @@ data class ActiveLessonEntity(
     val baseGain: Int,
     val isSp: Boolean,
     val derailCount: Int = 0,
+    /** このレッスン中は娯楽アプリを通す（開始時にテンプレから引き継ぎ、タイマー画面で切り替え可）。 */
+    @ColumnInfo(defaultValue = "0") val allowApps: Boolean = false,
 )
 
 /** 日次レポート（SPEC 5.1）。内容は core の DailyReport を JSON 化して保存。 */

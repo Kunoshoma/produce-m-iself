@@ -23,6 +23,7 @@ fun HomeState.avatarContext(now: Instant = Instant.now(), interrupting: Boolean 
         isClosed = isClosed,
         isOffDay = day.kind == DayKind.OFF,
         activeLesson = activeLesson != null,
+        lessonAllowsApps = activeLesson?.allowApps == true,
         activeRest = activeRest != null,
         comebackEligible = comebackEligible,
         askingWork = work.shouldAsk,

@@ -132,6 +132,9 @@ interface ActiveLessonDao {
 
     @Query("UPDATE active_lesson SET derailCount = derailCount + 1 WHERE id = 1")
     suspend fun incrementDerail()
+
+    @Query("UPDATE active_lesson SET allowApps = :allow WHERE id = 1")
+    suspend fun setAllowApps(allow: Boolean)
 }
 
 @Dao

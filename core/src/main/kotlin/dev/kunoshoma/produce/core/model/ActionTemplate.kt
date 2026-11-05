@@ -19,6 +19,8 @@ data class ActionTemplate(
     val weight: Int = 3,
     val windows: Set<DayPart> = emptySet(),
     val enabled: Boolean = true,
+    /** 「ながら OK」：このレッスン中は娯楽アプリ（音楽を流す YouTube など）を開いても止めない。 */
+    val allowApps: Boolean = false,
 ) {
     fun availableAt(part: DayPart): Boolean = windows.isEmpty() || part in windows
 

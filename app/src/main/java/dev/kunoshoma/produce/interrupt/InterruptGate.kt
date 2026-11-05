@@ -34,8 +34,8 @@ object InterruptGate {
         if (settings.quietHours.isQuiet(now.atZone(zone).toLocalTime())) return Decision.Allow
         // 状態がまだ読めていないときは止めない（寝る宣言・休憩中・オフ日を無視して割り込まないため）
         val h = home ?: return Decision.Allow
-        // レッスン中は休む・バイパスより優先して止める
-        if (h.activeLesson != null) return Decision.BlockDuringLesson
+        // レッスン中は休む・バイパスより優先して止める。「ながら OK」のレッスン（音楽を流して散歩など）は通す
+        h.activeLesson?.let { return if (it.allowApps) Decision.Allow else Decision.BlockDuringLesson }
         if (h.isClosed || h.day.kind == DayKind.OFF) return Decision.Allow
         h.day.bypassUntil?.let { if (now.isBefore(it)) return Decision.Allow }
         h.activeRest?.let { rest ->

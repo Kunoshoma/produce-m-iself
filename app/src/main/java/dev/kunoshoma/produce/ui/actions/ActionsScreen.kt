@@ -151,6 +151,13 @@ fun ActionEditScreen(id: Long, onBack: () -> Unit, vm: ActionEditViewModel = hil
             SectionTitle("出る時間帯（未選択ならいつでも）")
             ChipRow(items = DayPart.entries, selected = { it in s.windows }, onSelect = vm::toggleWindow, label = { it.label })
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("ながら OK")
+                    Text("このレッスン中は YouTube などを開いても止めない（音楽を流しながら散歩など）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = s.allowApps, onCheckedChange = { v -> vm.update { it.copy(allowApps = v) } })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 16.dp)) {
                 Text("有効", Modifier.weight(1f))
                 Switch(checked = s.enabled, onCheckedChange = { v -> vm.update { it.copy(enabled = v) } })
             }

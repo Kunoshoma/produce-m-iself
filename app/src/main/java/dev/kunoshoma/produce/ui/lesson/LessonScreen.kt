@@ -3,6 +3,7 @@ package dev.kunoshoma.produce.ui.lesson
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +104,18 @@ fun LessonScreen(onFinish: () -> Unit, onBack: () -> Unit, vm: LessonViewModel =
             Button(onClick = onFinish, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("結果を記録する") }
         } else {
             Text("体力 -${lesson.staminaCost} ・ 獲得 +${lesson.baseGain}${if (lesson.isSp) " ×1.5" else ""}", style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("ながら OK")
+                    Text(
+                        if (lesson.allowApps) "YouTube などを開いても止めない（音楽を流しながら OK）" else "オンにすると、レッスン中も娯楽アプリを開ける",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = lesson.allowApps, onCheckedChange = { vm.setAllowApps(it) })
+            }
+            Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth()) { Text("早めに終える / 中断") }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onBack) { Text("ホームに戻る（タイマーは続く）") }

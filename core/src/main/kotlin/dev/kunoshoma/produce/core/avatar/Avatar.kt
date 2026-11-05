@@ -32,6 +32,8 @@ data class AvatarContext(
     val isClosed: Boolean = false,
     val isOffDay: Boolean = false,
     val activeLesson: Boolean = false,
+    /** 進行中のレッスンが「ながら OK」。 */
+    val lessonAllowsApps: Boolean = false,
     val activeRest: Boolean = false,
     val comebackEligible: Boolean = false,
     /** 仕事の消耗をまだ聞いていない（終業後）。 */
@@ -118,6 +120,11 @@ object AvatarRules {
             c.askingWork -> listOf(
                 "おかえり、$you！お仕事どうだった？",
                 "お仕事おつかれさま！今日はどれくらい大変だった？",
+            )
+            c.activeLesson && c.lessonAllowsApps -> listOf(
+                "音楽聴きながらいこ〜♪ いってらっしゃい！",
+                "ながらでも続けたらえらい！がんばろ",
+                "好きな曲だとテンション上がるよね〜",
             )
             c.activeLesson -> listOf(
                 "レッスン中！ちゃんと見ててね",

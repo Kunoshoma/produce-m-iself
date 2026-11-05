@@ -67,10 +67,11 @@ fun ProduceScreen(
     val busy by vm.busy.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var restPicker by remember { mutableStateOf<Choice.Rest?>(null) }
+    var selfPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(event) {
         when (val e = event) {
-            ProduceEvent.LessonStarted -> { vm.consumeEvent(); onLessonStarted() }
+            is ProduceEvent.LessonStarted -> { vm.consumeEvent(); onLessonStarted() }
             ProduceEvent.Done -> { vm.consumeEvent(); onDone() }
             is ProduceEvent.Error -> { snackbar.showSnackbar(e.message); vm.consumeEvent() }
             null -> Unit
@@ -109,9 +110,15 @@ fun ProduceScreen(
                     enabled = left > 0 && !busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (left > 0) "引き直す（あと $left 回）" else "今日はもう引き直せない") }
+                TextButton(onClick = { selfPicker = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("自主レッスン（自分で選ぶ）") }
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    val hs = home
+    if (selfPicker && hs != null) {
+        SelfLessonDialog(hs, onStart = { id, allow -> selfPicker = false; vm.pickSelf(id, allow) }, onDismiss = { selfPicker = false })
     }
 
     restPicker?.let { rest ->

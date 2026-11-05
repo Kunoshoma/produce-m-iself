@@ -116,7 +116,7 @@ class ProduceRepository @Inject constructor(
                 ActionTemplateEntity(
                     name = t.name, axis = t.axis, durationMin = t.durationMin, staminaCost = t.staminaCost,
                     baseGain = t.baseGain, weight = t.weight, windows = t.windows, enabled = t.enabled,
-                    sortOrder = i, createdAt = now,
+                    sortOrder = i, createdAt = now, allowApps = t.allowApps,
                 )
             },
         )
@@ -332,8 +332,11 @@ class ProduceRepository @Inject constructor(
 
     // ---- レッスン ----
 
-    /** レッスン開始。休憩中なら休むをそこで終える（レッスンと休むは同時に成立しない）。 */
-    suspend fun startLesson(templateId: Long, isSp: Boolean): Result<ActiveLessonEntity> {
+    /**
+     * レッスン開始。休憩中なら休むをそこで終える（レッスンと休むは同時に成立しない）。
+     * [allowApps] は「ながら OK」。null ならテンプレの設定に従う。
+     */
+    suspend fun startLesson(templateId: Long, isSp: Boolean, allowApps: Boolean? = null): Result<ActiveLessonEntity> {
         val r: Result<ActiveLessonEntity> = mutex.withLock {
             if (active.get() != null) return@withLock Result.failure(IllegalStateException("すでにレッスン中"))
             val t = templates.byId(templateId) ?: return@withLock Result.failure(IllegalArgumentException("アクションが見つからない"))
@@ -346,6 +349,7 @@ class ProduceRepository @Inject constructor(
                 templateId = t.id, templateName = t.name, axis = t.axis,
                 startedAt = start, plannedEndAt = start.plus(t.durationMin.toLong(), ChronoUnit.MINUTES),
                 plannedDurationMin = t.durationMin, staminaCost = t.staminaCost, baseGain = t.baseGain, isSp = isSp,
+                allowApps = allowApps ?: t.allowApps,
             )
             active.set(lesson)
             alarms.scheduleLessonEnd(lesson.plannedEndAt)
@@ -359,6 +363,9 @@ class ProduceRepository @Inject constructor(
     suspend fun activeLesson(): ActiveLessonEntity? = active.get()
 
     suspend fun recordDerail() = active.incrementDerail()
+
+    /** 進行中のレッスンの「ながら OK」を切り替える。 */
+    suspend fun setLessonAllowApps(allow: Boolean) = active.setAllowApps(allow)
 
     /**
      * タイマー中のレッスンを完了（または中断）し、自己申告を記録する。
@@ -874,5 +881,5 @@ fun ActionTemplateEntity.toCore() = dev.kunoshoma.produce.core.model.ActionTempl
     staminaCost = staminaCost.coerceAtLeast(0),
     baseGain = baseGain.coerceAtLeast(0),
     weight = weight.coerceIn(dev.kunoshoma.produce.core.model.ActionTemplate.MIN_WEIGHT, dev.kunoshoma.produce.core.model.ActionTemplate.MAX_WEIGHT),
-    windows = windows, enabled = enabled,
+    windows = windows, enabled = enabled, allowApps = allowApps,
 )
